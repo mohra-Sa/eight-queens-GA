@@ -1,34 +1,101 @@
-# =====================================================================
-# Task 1 - Chromosome, fitness function and population
-# Owner: Member 1
-# Pipeline step: 1 of 5 (depends on nobody; needed by Tasks 2-5)
-# =====================================================================
-#
-# Chromosome: 8 genes, gene i = row (1-8) of the queen in column i,
-# a permutation of 1..8 (no repeats). Example: [4, 2, 7, 3, 6, 8, 5, 1]
-# Fitness = 28 - number of diagonal conflicts
-#
-# class Individual
-#   __init__(genes=None)        random permutation of 1..8 if no genes given
-#   is_permutation()            genes contain 1..8 exactly once
-#   conflicts()                 count pairs with |row_i - row_j| == |i - j|
-#   fitness                     28 - conflicts, cached; recompute after any gene change
-#   invalidate()                clear the cached fitness
-#   is_solution()               check rows, columns and diagonals (not only fitness == 28)
-#   copy()
-#   print_board()               draw the 8x8 board with the queens
-#   __str__()
-#
-# class Population
-#   __init__(size)              create P random individuals
-#   evaluate()                  compute fitness of every individual
-#   sort()                      best first
-#   best()                      best individual
-#   average_fitness()
-#   diversity()                 number of unique chromosomes
-#
-# Unit tests
-#   fitness of [4, 2, 7, 3, 6, 8, 5, 1]
-#   boards with a known number of conflicts
-#
-# Report section: problem description, chromosome, fitness function, population
+import random
+
+
+class Individual:
+    N = 8  # board size
+
+    def __init__(self, genes=None):
+        if genes is None:
+            genes = random.sample(range(1, self.N + 1), self.N)
+        self.genes = genes  
+
+    @property
+    def genes(self):
+        return self._genes
+
+    @genes.setter
+    def genes(self, values):
+        values = list(values)
+        if len(values) != self.N:
+            raise ValueError(f"chromosome needs {self.N} genes, got {len(values)}")
+        self._genes = values
+        self._fitness = None  
+
+    def set_gene(self, index, value):
+        self._genes[index] = value
+        self._fitness = None
+
+    def invalidate(self):
+        self._fitness = None
+
+    @classmethod
+    def random(cls):
+        return cls()
+
+    def is_permutation(self):
+        #True when the genes are exactly the numbers 1..N, each used once.
+        return sorted(self._genes) == list(range(1, self.N + 1))
+
+    @classmethod
+    def max_fitness(cls):
+        return cls.N * (cls.N - 1) // 2
+
+    def conflicts(self):
+        g = self._genes
+        count = 0
+        for i in range(self.N):
+            for j in range(i + 1, self.N):
+                if abs(g[i] - g[j]) == j - i:
+                    count += 1
+        return count
+
+    @property
+    def fitness(self):
+        if self._fitness is None:
+            self._fitness = self.max_fitness() - self.conflicts()
+        return self._fitness
+
+    def is_solution(self):
+        g = self._genes
+        if len(g) != self.N or any(not 1 <= r <= self.N for r in g):
+            return False  # columns / board bounds
+        if len(set(g)) != self.N:
+            return False  # rows
+        for i in range(self.N):
+            for j in range(i + 1, self.N):
+                if abs(g[i] - g[j]) == j - i:
+                    return False  # diagonals
+        return True
+
+    def copy(self):
+        clone = self.__class__(list(self._genes))
+        clone._fitness = self._fitness
+        return clone
+
+    def print_board(self):
+        print(self.board_string())
+
+    def board_string(self):
+        n = self.N
+        header = "    " + " ".join(f"{c:>2}" for c in range(1, n + 1))
+        lines = [header, "   +" + "---" * n + "+"]
+        for row in range(1, n + 1):
+            cells = " ".join(" Q" if self._genes[col] == row else " ." for col in range(n))
+            lines.append(f"{row:>2} |{cells} |")
+        lines.append("   +" + "---" * n + "+")
+        return "\n".join(lines)
+
+    def __eq__(self, other):
+        return isinstance(other, Individual) and self._genes == other._genes
+
+    def __hash__(self):
+        return hash(tuple(self._genes))
+
+    def __lt__(self, other):
+        return self.fitness < other.fitness
+
+    def __str__(self):
+        return f"{self._genes}  fitness = {self.fitness}/{self.max_fitness()}"
+
+    def __repr__(self):
+        return f"{self.__class__.__name__}({self._genes})"
